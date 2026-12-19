@@ -30,8 +30,6 @@
     <string name="scale_android">Android</string>
     <string name="scale_apple">Apple</string>
     <string name="scale_done">Done</string>
-    <string name="scale_restart_title">Restart projection?</string>
-    <string name="scale_restart_msg">Custom Scaling is read when CarPlay or Android Auto starts. Restart them now, or the change waits until the next connection.</string>
     <string name="preview">Preview: NEMESIS is not installed, so changes are not applied.</string>
     <string name="tab_settings">Settings</string>
     <string name="tab_status">Status</string>

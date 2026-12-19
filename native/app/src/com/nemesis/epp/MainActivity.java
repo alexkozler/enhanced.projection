@@ -330,7 +330,8 @@ public class MainActivity extends Activity {
                             toast(getString(R.string.failed));
                             return;
                         }
-                        if (nowCar != wasCar || nowAa != wasAa) askScaleRestart(nowCar != wasCar, nowAa != wasAa);
+                        // CarPlay reads its size once, when DiPO's process starts: the same head unit restart as applies=restart
+                        if (nowCar != wasCar || nowAa != wasAa) askRestart(getString(R.string.scale_title));
                     }
                 });
             }
@@ -340,27 +341,6 @@ public class MainActivity extends Activity {
     private void restore(String key, String old) {
         if (old == null) settings.remove(key);
         else settings.put(key, old);
-    }
-
-    /** The picture is cached until that process starts again. Stop only the one whose size changed. */
-    private void askScaleRestart(final boolean car, final boolean aa) {
-        new AlertDialog.Builder(this)
-                .setTitle(R.string.scale_restart_title)
-                .setMessage(R.string.scale_restart_msg)
-                .setPositiveButton(R.string.restart_now, new DialogInterface.OnClickListener() {
-                    public void onClick(DialogInterface dialog, int which) {
-                        new Thread(new Runnable() {
-                            public void run() {
-                                String cmd = "";
-                                if (car) cmd = "am force-stop com.daudio.app.dipo";
-                                if (aa) cmd += (cmd.length() == 0 ? "" : " && ") + "am force-stop com.google.android.projection.sink";
-                                Epp.root(cmd);
-                            }
-                        }).start();
-                    }
-                })
-                .setNegativeButton(R.string.later, null)
-                .show();
     }
 
     private static int icon(String v) {
