@@ -205,12 +205,31 @@ final class Epp {
                 return false;
             }
         }
-        // the unit's shell has no printf: one echo per line, then an atomic rename
-        StringBuilder cmd = new StringBuilder("mkdir -p " + DIR + " && chmod 755 " + DIR + " && rm -f " + SETTINGS + ".tmp");
+        for (String cmd : saveCommands(m)) if (root(cmd) != 0) return false;
+        return true;
+    }
+
+    /** NEMESIS's root daemon refuses an argument over 768 bytes (SU_MAX_ARG). */
+    static final int ROOT_MAX = 700;
+
+    /** The root commands that save m, each within ROOT_MAX; the last one's rename puts the whole file in place. */
+    static List<String> saveCommands(Map<String, String> m) {
+        String tmp = SETTINGS + ".tmp";
+        // the unit's shell has no printf: one echo per line
+        List<String> steps = new ArrayList<String>();
         for (Map.Entry<String, String> e : m.entrySet())
-            cmd.append(" && echo ").append(e.getKey()).append('=').append(value(e.getValue())).append(" >> ").append(SETTINGS).append(".tmp");
-        cmd.append(" && chmod 644 ").append(SETTINGS).append(".tmp && mv ").append(SETTINGS).append(".tmp ").append(SETTINGS);
-        return root(cmd.toString()) == 0;
+            steps.add("echo " + e.getKey() + "=" + value(e.getValue()) + " >> " + tmp);
+        steps.add("chmod 644 " + tmp + " && mv " + tmp + " " + SETTINGS);
+        List<String> out = new ArrayList<String>();
+        String cmd = "mkdir -p " + DIR + " && chmod 755 " + DIR + " && rm -f " + tmp;
+        for (String s : steps) {
+            if (cmd.length() + 4 + s.length() > ROOT_MAX) {
+                out.add(cmd);
+                cmd = s;
+            } else cmd += " && " + s;
+        }
+        out.add(cmd);
+        return out;
     }
 
     /** The logger service follows the switch at once (it reads the switch when it starts). */
