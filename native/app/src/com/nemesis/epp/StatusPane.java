@@ -107,6 +107,9 @@ final class StatusPane {
         } catch (Exception e) {
             s.apUp = null;
         }
+        // an external USB adapter's hotspot is not the framework AP: report it up while its interface exists
+        if (!Boolean.TRUE.equals(s.apUp) && new java.io.File("/sys/class/net/tether").isDirectory())
+            s.apUp = Boolean.TRUE;
         s.wifiProp = prop("persist.sys.iap2.wifi");
         s.btProp = prop("persist.sys.iap2.btconnection");
         logs(s, Epp.logsDir(c));
