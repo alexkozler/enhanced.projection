@@ -15,14 +15,17 @@ JAVA = """package com.nemesis.epp;
 import java.io.*;
 import java.util.*;
 public class LogTest {
-    /** stdin: "read <dir> <filter>" prints how many lines, the first and the last; "live <filter>"; "export <dir> <usb>" */
+    /** stdin: "deleted"; "read <dir> <filter>" prints how many lines, the first and the last; "live <filter>"; "export <dir> <usb>" */
     public static void main(String[] a) throws Exception {
         LogReader r = new LogReader(Arrays.asList(Epp.parse("ev", "name=EV\\nlog-tags=CarEv:I"),
                 Epp.parse("ultra", "name=U\\nlog-match=Driver's Ultra")));
         BufferedReader in = new BufferedReader(new InputStreamReader(System.in));
         for (String s; (s = in.readLine()) != null; System.out.flush()) {
             String[] w = s.split(" ");
-            if (w[0].equals("export")) System.out.println(Epp.exportCommand(w[1], w[2]));
+            if (w[0].equals("deleted")) System.out.println(++Epp.deletions);
+            else if (w[0].equals("long")) System.out.println(new LogReader(Arrays.asList(Epp.parse("u",
+                    "name=U\\nlog-match=" + String.join("", Collections.nCopies(300, "\\u754c"))))).liveCommand(LogReader.Filter.EPP));
+            else if (w[0].equals("export")) System.out.println(Epp.exportCommand(w[1], w[2]));
             else if (w[0].equals("live")) System.out.println(r.liveCommand(LogReader.Filter.valueOf(w[1])));
             else {
                 List<String> l = r.recorded(new File(w[1]), LogReader.Filter.valueOf(w[2]));
@@ -97,8 +100,12 @@ def main():
         for x in logs.iterdir():
             x.unlink()
         assert read("ALL") == ["none"]
-        s1.write_text(line(20))
-        assert read("ALL") == ["1", "20", "20"]
+        s1.write_text("".join(map(line, range(20, 60))))
+        assert read("ALL") == ["40", "20", "59"]
+        # the same, but its new first file was there before the next look, and is longer
+        s1.write_text("".join(map(line, range(100, 200))))
+        ask("deleted")
+        assert read("ALL") == ["100", "100", "199"]
         # long: the newest 600, from the segment's end
         s1.write_text("".join(line(n) for n in range(30000)))
         assert read("ERRORS") == ["0"]
@@ -110,6 +117,7 @@ def main():
         assert " -s " in ask("live", "CARPLAY") and "'CarEv'" in ask("live", "CARPLAY")
         cmd = ask("live", "EPP")
         assert len(cmd) < 700
+        assert ask("long") == "logcat -d -v threadtime -t 3000"  # over 768 bytes, not characters
         out = subprocess.run(["sh", "-c", cmd.replace("logcat -d -v threadtime", "cat " + str(d / "in"))],
                              input=None, capture_output=True, text=True) if (d / "in").write_text(
             line(1) + line(2, msg="Driver's Ultra") + line(3, tag="CarEv")) else None

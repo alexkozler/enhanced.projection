@@ -365,15 +365,20 @@ final class Epp {
                 + dst + "/ || cp \"$f.gz\" " + dst + "/ || r=1; done; sync; [ $r = 0 ]; }";
     }
 
+    /** goes up when the logs are deleted: the logger then numbers its files from 1 again */
+    static volatile int deletions;
+
     /** Deletes the logs; a running logger starts a fresh file. */
     static boolean deleteLogs(Context c, boolean loggingOn) {
         if (preview()) {
             File[] f = logsDir(c).listFiles();
             if (f != null) for (File x : f) x.delete();
+            deletions++;
             return true;
         }
         if (loggingOn) stopLogger();
         int r = root("rm -f " + LOGS + "/seg-* " + LOGS + "/seq");
+        deletions++;
         if (loggingOn) root(NEMESIS + " service start " + SERVICE);
         return r == 0;
     }

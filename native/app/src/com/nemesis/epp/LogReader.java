@@ -4,6 +4,7 @@ import java.io.File;
 import java.io.FileInputStream;
 import java.io.IOException;
 import java.io.InputStream;
+import java.nio.charset.StandardCharsets;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -42,6 +43,7 @@ final class LogReader {
     private Filter keptFor;
     private String segment;
     private long at;
+    private int deletions;
 
     /** the add-ons' tags (log-tags: "Tag" or "Tag:V", comma or space separated) and text (log-match) */
     LogReader(List<Epp.Switch> sw) {
@@ -93,7 +95,7 @@ final class LogReader {
                 sb.append(" -t " + LIVE_ALL);
         }
         // more add-ons than one root command holds: the newest lines, filtered here
-        return sb.length() > Epp.ROOT_MAX - 40 ? "logcat -d -v threadtime -t " + LIVE_CUT : sb.toString();
+        return sb.toString().getBytes(StandardCharsets.UTF_8).length > Epp.ROOT_MAX - 40 ? "logcat -d -v threadtime -t " + LIVE_CUT : sb.toString();
     }
 
     private static String quote(String s) {
@@ -103,6 +105,9 @@ final class LogReader {
     /** the newest matching lines of the recorded logs, or null when there are none in dir */
     List<String> recorded(File dir, Filter f) throws IOException {
         TreeMap<String, File> segs = segments(dir);
+        int del = Epp.deletions;
+        if (segs.isEmpty() || del != deletions) segment = null; // a new file may have an old one's name
+        deletions = del;
         if (segs.isEmpty()) return null;
         File last = segs.lastEntry().getValue(), now = segment == null ? null : segs.get(segment);
         if (f != keptFor || now == null || !gz(now) && now.length() < at) {
