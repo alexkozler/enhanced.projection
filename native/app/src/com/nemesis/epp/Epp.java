@@ -48,6 +48,20 @@ final class Epp {
             return choices[i < choices.length ? i : 0];
         }
 
+        /** the value its package uses: with Custom Scaling on one size, scale_global for both phones */
+        String value(Map<String, String> m) {
+            String g = m.get("scale_global");
+            String v = "scale".equals(ui) && g != null && "0".equals(m.get("scale_mode")) ? g : m.get(key);
+            return v == null ? def : v;
+        }
+
+        /** its choice in m by number; the default when that is not one of them */
+        int step(String v) {
+            int d = def.matches("[0-9]{1,2}") ? Integer.parseInt(def) : 0;
+            int i = v != null && v.matches("[0-9]{1,2}") ? Integer.parseInt(v) : d;
+            return i < choices.length ? i : d < choices.length ? d : 0;
+        }
+
         /** EPP's own switches come first, then the add-ons by name */
         boolean own() {
             return "enhanced.projection".equals(pkg);
@@ -128,7 +142,7 @@ final class Epp {
             if (k.equals("name")) w.name = v;
             else if (k.equals("summary")) w.summary = v;
             else if (k.equals("default")) w.def = value(v);
-            else if (k.equals("choices")) w.choices = v.length() == 0 ? null : v.split("\\|");
+            else if (k.equals("choices")) w.choices = v.matches("\\|*") ? null : v.split("\\|");
             else if (k.equals("package")) w.pkg = v;
             else if (k.equals("applies")) w.applies = v;
             else if (k.equals("state")) w.state = v.length() == 0 ? null : v;
@@ -245,8 +259,8 @@ final class Epp {
     }
 
     /** Restarts the head unit, as NEMESIS's own Reboot does. */
-    static void reboot() {
-        if (!preview()) root(NEMESIS + " reboot");
+    static boolean reboot() {
+        return !preview() && root(NEMESIS + " reboot") == 0;
     }
 
     /** how long a root command may take; nemesis itself waits 10 s for its daemon */
@@ -307,23 +321,10 @@ final class Epp {
         return t.length() == 0 ? null : t;
     }
 
-    static String md5(String path) {
-        try {
-            java.security.MessageDigest d = java.security.MessageDigest.getInstance("MD5");
-            InputStream in = new FileInputStream(path);
-            try {
-                byte[] b = new byte[65536];
-                int n;
-                while ((n = in.read(b)) > 0) d.update(b, 0, n);
-            } finally {
-                in.close();
-            }
-            StringBuilder sb = new StringBuilder();
-            for (byte x : d.digest()) sb.append(String.format("%02x", x & 0xff));
-            return sb.toString();
-        } catch (Exception e) {
-            return null;
-        }
+    /** differs at every start of the head unit */
+    static String boot() {
+        String id = readText(new File("/proc/sys/kernel/random/boot_id")).trim();
+        return id.length() > 0 ? id : String.valueOf(System.nanoTime());
     }
 
     static String drain(InputStream in) throws java.io.IOException {
@@ -381,5 +382,33 @@ final class Epp {
         deletions++;
         if (loggingOn) root(NEMESIS + " service start " + SERVICE);
         return r == 0;
+    }
+
+    /** a short sample segment, so the Logs tab has something to show on an emulator */
+    static void previewLog(Context c) {
+        File dir = logsDir(c);
+        File[] have = dir.listFiles();
+        if (have != null && have.length > 0) return;
+        dir.mkdirs();
+        String[] l = {
+                "11-29 21:32:06.500  1127  1127 I PhoneProjection: [ WirelessPhoneProjectionService ] onWiFiConnectivityAP return",
+                "11-29 21:32:10.420  1246  1246 I EPP     : egmp-carplay-ev-routing 0.4.3-ioniq6.15.1 loaded in com.tcc.iap2server",
+                "11-29 21:32:10.430  1246  1246 I EPP     : [egmp-carplay-ev-routing] CarPlayEV semantic listener registered",
+                "11-29 21:32:10.480  1246  1290 D Iap2Service: onSendConnected result 1, mDeviceSerial 00:11:22:33:44:55",
+                "11-29 21:32:11.390  1219  1219 I CarPlay_: [ b ] IAP2Listener.connected()",
+                "11-29 21:32:11.600  1219  1219 I EPP     : CarPlay Ultra 1.2.2 loaded in com.daudio.app.dipo",
+                "11-29 21:32:12.480  1219  1219 I TccCarPlay:  [TccCarPlay] TccCarPlay_Start()",
+                "11-29 21:32:12.700  1187  1187 W GalReceiver: no Android Auto phone",
+                "11-29 21:32:13.100  1219  2201 E TccCarPlay:  [AirPlay] ### sample error line",
+                "11-29 21:32:13.900  1219  2201 I TccCarPlay:  CarPlay Ultra: SETUP reply: enabledFeatures [vehicleStateProtocol]",
+                "11-29 21:32:14.010  1219  2201 I TccCarPlay:  [TccCarPlayCBSession] CarPlaySessionStarted!!!",
+                "11-29 21:32:14.020  1106  1106 I NemWifiAp: access point up (projection)"};
+        try {
+            FileOutputStream out = new FileOutputStream(new File(dir, "seg-000001.log"));
+            for (String x : l) out.write((x + "\n").getBytes("UTF-8"));
+            out.close();
+        } catch (Exception e) {
+            // no sample then
+        }
     }
 }
