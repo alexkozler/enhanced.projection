@@ -39,7 +39,7 @@ final class Epp {
      */
     static final class Switch implements Comparable<Switch> {
         String key, name, summary, pkg = "", applies = "restart", state, loadsIn, status, logTags = "", logMatch;
-        String def = "0";
+        String def = "0", ui, role;
         String[] choices;
 
         /** the label of a choice switch's value (its first choice for one out of range) */
@@ -74,6 +74,19 @@ final class Epp {
             out.add(sw("carplay_ultra", "CarPlay Ultra", "Climate controls, the vehicle panel and themes in CarPlay. Needs iOS 26 or later."
                     + "\nBased on LIVI by Lasse Heitgres (https://github.com/f-io/LIVI)",
                     "1", "projection.carplay-ultra", "restart", "cp-climate", "DiPO", null, "CarPlay Ultra"));
+            String[] steps = {"70%", "80%", "90%", "100%", "110%", "120%", "130%"};
+            Switch apple = sw("carplay_scale", "CarPlay Scale", "How large CarPlay draws.",
+                    "3", "projection.carplay-aa", "restart", null, null, null, null);
+            apple.choices = steps;
+            apple.ui = "scale";
+            apple.role = "apple";
+            Switch android = sw("aa_scale", "Android Auto Scale", "How large Android Auto draws.",
+                    "3", "projection.carplay-aa", "restart", null, null, null, null);
+            android.choices = steps;
+            android.ui = "scale";
+            android.role = "android";
+            out.add(apple);
+            out.add(android);
         } else {
             File[] f = new File(SWITCHES).listFiles();
             if (f != null)
@@ -124,6 +137,8 @@ final class Epp {
             else if (k.equals("log-tags")) w.logTags = v;
             else if (k.equals("log-match")) w.logMatch = v.length() == 0 ? null : v;
             else if (k.equals("credit")) credit = v.length() == 0 ? null : v;
+            else if (k.equals("ui")) w.ui = v;
+            else if (k.equals("role")) w.role = v;
         }
         if (w.name == null || w.name.length() == 0) return null;
         if (w.choices == null && !"1".equals(w.def)) w.def = "0";
@@ -190,12 +205,31 @@ final class Epp {
                 return false;
             }
         }
-        // the unit's shell has no printf: one echo per line, then an atomic rename
-        StringBuilder cmd = new StringBuilder("mkdir -p " + DIR + " && chmod 755 " + DIR + " && rm -f " + SETTINGS + ".tmp");
+        for (String cmd : saveCommands(m)) if (root(cmd) != 0) return false;
+        return true;
+    }
+
+    /** NEMESIS's root daemon refuses an argument over 768 bytes (SU_MAX_ARG). */
+    static final int ROOT_MAX = 700;
+
+    /** The root commands that save m, each within ROOT_MAX; the last one's rename puts the whole file in place. */
+    static List<String> saveCommands(Map<String, String> m) {
+        String tmp = SETTINGS + ".tmp";
+        // the unit's shell has no printf: one echo per line
+        List<String> steps = new ArrayList<String>();
         for (Map.Entry<String, String> e : m.entrySet())
-            cmd.append(" && echo ").append(e.getKey()).append('=').append(value(e.getValue())).append(" >> ").append(SETTINGS).append(".tmp");
-        cmd.append(" && chmod 644 ").append(SETTINGS).append(".tmp && mv ").append(SETTINGS).append(".tmp ").append(SETTINGS);
-        return root(cmd.toString()) == 0;
+            steps.add("echo " + e.getKey() + "=" + value(e.getValue()) + " >> " + tmp);
+        steps.add("chmod 644 " + tmp + " && mv " + tmp + " " + SETTINGS);
+        List<String> out = new ArrayList<String>();
+        String cmd = "mkdir -p " + DIR + " && chmod 755 " + DIR + " && rm -f " + tmp;
+        for (String s : steps) {
+            if (cmd.length() + 4 + s.length() > ROOT_MAX) {
+                out.add(cmd);
+                cmd = s;
+            } else cmd += " && " + s;
+        }
+        out.add(cmd);
+        return out;
     }
 
     /** The logger service follows the switch at once (it reads the switch when it starts). */
