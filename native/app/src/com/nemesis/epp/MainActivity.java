@@ -12,7 +12,6 @@ import android.widget.ImageView;
 import android.widget.ListPopupWindow;
 import android.widget.ListView;
 import android.widget.TextView;
-import android.widget.Toast;
 
 /**
  * EPP's app, opened by NEMESIS's Launch button, in the look of NEMESIS Manager: the title bar, the sections down the left,
@@ -173,7 +172,7 @@ public class MainActivity extends Activity {
     /** Over the page, or over other apps while this one is not in front. */
     static void tell(Context c, String text, boolean bad) {
         if (screen != null && screen.resumed) screen.note(text, bad);
-        else if (text != null) Toast.makeText(c, text, Toast.LENGTH_LONG).show();
+        else if (text != null) Ui.toast(c, text);
     }
 
     /** A line over the page, for what has no row or button of its own to show on; null takes it away. */

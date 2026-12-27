@@ -4,6 +4,7 @@ import android.content.Context;
 import android.graphics.Color;
 import android.graphics.drawable.InsetDrawable;
 import android.util.TypedValue;
+import android.view.ContextThemeWrapper;
 import android.view.View;
 import android.view.ViewGroup;
 import android.widget.AdapterView;
@@ -11,6 +12,7 @@ import android.widget.ArrayAdapter;
 import android.widget.ImageView;
 import android.widget.ListPopupWindow;
 import android.widget.TextView;
+import android.widget.Toast;
 
 /** Small things for every page, as NEMESIS Manager has them. */
 final class Ui {
@@ -30,6 +32,14 @@ final class Ui {
 
     static int dp(Context c, int v) {
         return (int) TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_DIP, v, c.getResources().getDisplayMetrics());
+    }
+
+    /** A message over other apps, in the car's font: Android's own toast names another. */
+    static void toast(Context c, String text) {
+        Toast t = Toast.makeText(c, text, Toast.LENGTH_LONG);
+        TextView v = (TextView) t.getView().findViewById(android.R.id.message);
+        if (v != null) v.setTypeface(new TextView(new ContextThemeWrapper(c, R.style.Hkmc)).getTypeface());
+        t.show();
     }
 
     /** The round close button, size dp across, in the middle of v, which takes the tap. */
